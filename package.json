@@ -1,0 +1,13 @@
+{
+  "name": "webworker-execution",
+  "version": "1.0.0",
+  "description": "A web app that executes JavaScript in web workers via postMessage",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["webworker", "postmessage", "javascript", "execution"],
+  "author": "",
+  "license": "MIT"
+}

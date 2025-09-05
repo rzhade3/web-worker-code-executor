@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Worker Code Executor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        button {
+            background: #007cba;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #005a87;
+        }
+        .output {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            min-height: 100px;
+        }
+        .error {
+            color: #d32f2f;
+            background: #ffebee;
+            border-color: #f48fb1;
+        }
+        .success {
+            color: #2e7d32;
+            background: #e8f5e8;
+            border-color: #81c784;
+        }
+        .worker-iframe {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Web Worker Code Executor</h1>
+    <p>Enter JavaScript code below and click "Execute" to run it in a web worker iframe:</p>
+    
+    <!-- Hidden sandboxed iframe for web worker execution -->
+    <iframe id="workerFrame" src="worker-iframe.html" class="worker-iframe" sandbox="allow-scripts"></iframe>
+    
+    <div class="container">
+        <textarea id="codeInput" placeholder="Enter your JavaScript code here...">// Example code:
+console.log('Hello from Web Worker!');
+return 2 + 2;</textarea>
+        <br><br>
+        <button onclick="executeCode()">Execute Code</button>
+        <button onclick="clearOutput()">Clear Output</button>
+    </div>
+    
+    <div class="container">
+        <h3>Output:</h3>
+        <div id="output" class="output">Ready to execute code...</div>
+    </div>
+
+    <script>
+        const codeInput = document.getElementById('codeInput');
+        const output = document.getElementById('output');
+        const workerFrame = document.getElementById('workerFrame');
+        
+        // Listen for messages from the worker iframe
+        window.addEventListener('message', (event) => {
+            if (event.source === workerFrame.contentWindow) {
+                const { type, data } = event.data;
+                
+                if (type === 'result') {
+                    output.textContent = data;
+                    output.className = 'output success';
+                } else if (type === 'error') {
+                    output.textContent = 'Error: ' + data;
+                    output.className = 'output error';
+                }
+            }
+        });
+        
+        function executeCode() {
+            const code = codeInput.value.trim();
+            
+            if (!code) {
+                output.textContent = 'Please enter some code to execute.';
+                output.className = 'output error';
+                return;
+            }
+            
+            output.textContent = 'Executing...';
+            output.className = 'output';
+            
+            // Send code to worker iframe
+            workerFrame.contentWindow.postMessage({ code }, '*');
+        }
+        
+        function clearOutput() {
+            output.textContent = 'Ready to execute code...';
+            output.className = 'output';
+        }
+        
+        // Execute on Enter key (with Ctrl/Cmd)
+        codeInput.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                executeCode();
+            }
+        });
+    </script>
+</body>
+</html>

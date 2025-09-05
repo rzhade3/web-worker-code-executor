@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sandboxed Worker Iframe</title>
+</head>
+<body>
+    <!-- No UI - this sandboxed iframe just handles postMessage communication -->
+    <script>
+                // Web Worker code as a string (to create blob URL)
+                const workerCode = `
+// Web Worker for executing JavaScript code and returning simple output
+let consoleOutput = [];
+
+// Override console methods to capture output
+const originalConsole = {
+    log: console.log,
+    error: console.error,
+    warn: console.warn,
+    info: console.info
+};
+
+console.log = (...args) => {
+    consoleOutput.push(args.map(arg => String(arg)).join(' '));
+    originalConsole.log(...args);
+};
+
+console.error = (...args) => {
+    consoleOutput.push(args.map(arg => String(arg)).join(' '));
+    originalConsole.error(...args);
+};
+
+console.warn = (...args) => {
+    consoleOutput.push(args.map(arg => String(arg)).join(' '));
+    originalConsole.warn(...args);
+};
+
+console.info = (...args) => {
+    consoleOutput.push(args.map(arg => String(arg)).join(' '));
+    originalConsole.info(...args);
+};
+
+// Listen for messages from main thread
+self.addEventListener('message', function(e) {
+    const code = e.data.code || e.data;
+    
+    // Reset console output for this execution
+    consoleOutput = [];
+    
+    try {
+        // Execute the code in a restricted context
+        const result = eval(code);
+        
+        // Return simple output - just the result or console output
+        let output;
+        if (result !== undefined) {
+            output = String(result);
+        } else if (consoleOutput.length > 0) {
+            output = consoleOutput.join('\\n');
+        } else {
+            output = 'undefined';
+        }
+        
+        // Send back simple string/number output
+        self.postMessage({
+            type: 'result',
+            data: output
+        });
+    } catch (error) {
+        // Send back error as string
+        self.postMessage({
+            type: 'error',
+            data: error.message
+        });
+    }
+});
+        `;
+        
+        // Create blob URL for the worker
+        const blob = new Blob([workerCode], { type: 'application/javascript' });
+        const workerUrl = URL.createObjectURL(blob);
+        
+        // Create web worker from blob URL
+        const worker = new Worker(workerUrl);
+        
+        // Listen for messages from parent window
+        window.addEventListener('message', (event) => {
+            // Forward message to web worker
+            worker.postMessage(event.data);
+        });
+        
+        // Listen for messages from web worker
+        worker.addEventListener('message', (event) => {
+            // Send result back to parent window
+            window.parent.postMessage(event.data, '*');
+        });
+        
+        // Handle worker errors
+        worker.addEventListener('error', (error) => {
+            window.parent.postMessage({
+                type: 'error',
+                data: error.message
+            }, '*');
+        });
+        
+        // Clean up blob URL when done
+        window.addEventListener('beforeunload', () => {
+            URL.revokeObjectURL(workerUrl);
+        });
+    </script>
+</body>
+</html>
